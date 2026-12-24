@@ -3,9 +3,19 @@ const path = require('path');
 const { r2 } = require('../utils/odds');
 
 class StorageService {
-  constructor(dataDir = path.join(__dirname, '..', '..', 'data')) {
+  constructor(dataDir = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'data')) {
     this.dataDir = dataDir;
     fs.mkdirSync(this.dataDir, { recursive: true });
+    const seedDir = path.join(__dirname, '..', '..', 'data');
+    if (path.resolve(this.dataDir) !== path.resolve(seedDir)) {
+      for (const name of ['strategies.json', 'active_competitions.json']) {
+        const dest = path.join(this.dataDir, name);
+        const src = path.join(seedDir, name);
+        if (!fs.existsSync(dest) && fs.existsSync(src)) {
+          fs.copyFileSync(src, dest);
+        }
+      }
+    }
   }
 
   filePath(name) {
@@ -32,7 +42,7 @@ class StorageService {
   loadSettings(env = process.env) {
     const saved = this.readJson('settings.json', {});
     return {
-      port: Number(saved.port || env.PORT || 3040),
+      port: Number(env.PORT || saved.port || 3040),
       feedMode: saved.feedMode || (env.MAGIC_API_KEY ? 'magic' : 'demo'),
       simulationOnly: saved.simulationOnly !== false,
       magicApiUrl: saved.magicApiUrl || env.MAGIC_API_URL || 'https://magicmarkets.com/v2',
@@ -43,7 +53,9 @@ class StorageService {
       telegramBotToken: saved.telegramBotToken !== undefined ? saved.telegramBotToken : (env.TELEGRAM_BOT_TOKEN || ''),
       telegramChatId: saved.telegramChatId !== undefined ? saved.telegramChatId : (env.TELEGRAM_CHAT_ID || ''),
       telegramAllowedUserId: saved.telegramAllowedUserId !== undefined ? saved.telegramAllowedUserId : (env.TELEGRAM_ALLOWED_USER_ID || ''),
-      telegramNotifyBets: Boolean(saved.telegramNotifyBets),
+      telegramNotifyBets: saved.telegramNotifyBets !== undefined
+        ? Boolean(saved.telegramNotifyBets)
+        : (env.TELEGRAM_NOTIFY_BETS === 'true'),
       miniAppPublicUrl: saved.miniAppPublicUrl !== undefined ? saved.miniAppPublicUrl : (env.MINIAPP_PUBLIC_URL || ''),
       autoCloudflareTunnel: saved.autoCloudflareTunnel !== undefined
         ? Boolean(saved.autoCloudflareTunnel)

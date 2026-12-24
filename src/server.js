@@ -555,6 +555,9 @@ function createApp({ dataDir, enableTunnel = false, enableTelegramPolling = fals
         server.listen(p, () => {
           listeningPort = server.address().port;
           reconcileTunnel();
+          if (enableTunnel && settings.miniAppPublicUrl && !settings.autoCloudflareTunnel) {
+            syncTelegramMenuIfConfigured(settings.miniAppPublicUrl, { notifyLaunch: true });
+          }
           resolve(listeningPort);
         });
       });

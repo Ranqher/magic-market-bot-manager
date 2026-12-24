@@ -1,0 +1,18 @@
+node_modules
+.git
+.github
+.env
+.env.*
+data/settings.json
+data/trades.json
+data/reports.json
+data/my_selections.json
+Bf Bot Manager V3
+extracted
+docs
+tests
+scripts
+*.csv
+*.gz
+*.log
+*.md
