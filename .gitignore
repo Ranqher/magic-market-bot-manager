@@ -1,0 +1,20 @@
+# Dependencias y variables de entorno / secretos
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Credenciales y estado temporal de ejecución
+data/settings.json
+data/trades.json
+data/reports.json
+data/my_selections.json
+
+# Respaldos históricos pesados / sensibles de BF Bot Manager V3
+Bf Bot Manager V3/
+extracted/
+docs/*.pdf
+docs/bfbm_manual.txt
+*.csv
+*.gz
+*.log

@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Magic Market Bot Manager</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="styles.css?v=3" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-row">
+      <div class="brand">
+        <button type="button" class="hamburger-btn" id="btnOpenDrawer" aria-label="Abrir menú" title="Menú y configuraciones">☰</button>
+        <span class="dot" id="feedDot"></span>
+        <div>
+          <div class="title">Magic Market Bot</div>
+          <div class="subtitle" id="feedQuickLine">Simulación · 0% com</div>
+        </div>
+      </div>
+      <div class="kpis">
+        <span class="badge mys" id="mysCountBadge">⭐ 0 My S.</span>
+        <span class="badge pl" id="totalPlBadge">$0.00</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MENÚ HAMBURGUESA DESLIZABLE -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden"></div>
+  <aside id="navDrawer" class="nav-drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div>
+        <div class="title">Menú &amp; Ajustes</div>
+        <span class="badge sim">SIMULACIÓN · 0% COM</span>
+      </div>
+      <button type="button" class="btn small secondary" id="btnCloseDrawer" aria-label="Cerrar menú">✕</button>
+    </div>
+
+    <div class="drawer-group">
+      <div class="drawer-label">Estado del Sistema</div>
+      <div class="drawer-status-box" id="feedSubtitle">Conectando...</div>
+    </div>
+
+    <div class="drawer-group">
+      <div class="drawer-label">Pantallas</div>
+      <button type="button" class="drawer-nav-btn" data-nav-tab="markets">📊 Mercados &amp; My S.</button>
+      <button type="button" class="drawer-nav-btn" data-nav-tab="strategies">⚙️ Estrategias (AUTO / SEMI)</button>
+      <button type="button" class="drawer-nav-btn" data-nav-tab="trades">💰 Apuestas &amp; Estadísticas</button>
+      <button type="button" class="drawer-nav-btn" data-nav-tab="reports">📜 Reportes de Reglas (§14.8)</button>
+      <button type="button" class="drawer-nav-btn" data-nav-tab="settings">🔌 Conexiones API &amp; Telegram</button>
+    </div>
+
+    <div class="drawer-group">
+      <div class="drawer-label">Opciones de Lista (Mercados)</div>
+      <label class="drawer-field">Estado de partidos
+        <select id="marketStatusSelect" class="bfbm-select" title="Filtrar estado del mercado">
+          <option value="all">Todos los activos</option>
+          <option value="open_leagues">⭐ Ligas Abiertas (AUTO)</option>
+          <option value="live">🔴 En Vivo</option>
+          <option value="pre">🕒 Pre-partido</option>
+          <option value="mys">⭐ Solo My S.</option>
+          <option value="with_bets">⚙ Con apuestas</option>
+        </select>
+      </label>
+      <label class="drawer-field">Competición puntual
+        <select id="competitionSelect" class="bfbm-select" title="Filtrar por competición">
+          <option value="all">Competición: Todas</option>
+        </select>
+      </label>
+      <label class="drawer-field">Fecha de partidos
+        <select id="marketDateSelect" class="bfbm-select">
+          <option value="all">Todas las fechas</option>
+          <option value="today">En Vivo + Hoy</option>
+          <option value="48h">Hoy y Mañana (48h)</option>
+          <option value="72h">Próximos 3 días (72h)</option>
+        </select>
+      </label>
+      <label class="drawer-field">Ordenar lista por
+        <select id="marketSortSelect" class="bfbm-select">
+          <option value="time">En Vivo / Fecha y Hora</option>
+          <option value="comp">Competición (A-Z)</option>
+          <option value="liq">Liquidez (Mayor)</option>
+          <option value="fav">Cuota 1º Favorito</option>
+        </select>
+      </label>
+      <button type="button" class="btn small secondary" id="btnToggleExpandAllMarkets">+ Expandir todas las cuotas</button>
+    </div>
+
+    <div class="drawer-group">
+      <div class="drawer-label">Competiciones &amp; Datos</div>
+      <div class="drawer-hint" id="drawerCompSummary">Sin filtro activo</div>
+      <button type="button" class="btn small primary" id="btnOpenCompModal">📋 Checklist de Competiciones</button>
+      <button type="button" class="btn small secondary" id="btnDrawerExportCsv">⬇ Descargar CSV (Excel ES)</button>
+    </div>
+  </aside>
+
+  <main class="container">
+    <!-- TAB 1: MERCADOS & MY S. (ESTILO BFBM MARKETS GRID) -->
+    <section id="tab-markets" class="tab-panel active">
+      <div class="bfbm-toolbar compact-toolbar">
+        <input id="searchInput" type="search" placeholder="Buscar equipo o liga..." />
+        <span class="count-pill" id="marketsCountInfo">0 partidos</span>
+      </div>
+
+      <div class="bfbm-table-wrap">
+        <table class="bfbm-grid" id="marketsGridTable">
+          <thead>
+            <tr>
+              <th style="width:52px">+ / ⚙</th>
+              <th>Fecha / Estado</th>
+              <th>Competición / Evento</th>
+              <th>Marcador</th>
+              <th>1º Fav</th>
+              <th>Cuotas (1 / X / 2)</th>
+              <th>Book%</th>
+              <th>Liquidez</th>
+            </tr>
+          </thead>
+          <tbody id="marketsTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 2: ESTRATEGIAS (ESTILO BFBM STRATEGIES VIEW) -->
+    <section id="tab-strategies" class="tab-panel">
+      <div class="bfbm-toolbar">
+        <button type="button" class="btn small primary" id="btnNewStrategy">+ Nueva Estrategia</button>
+        <select id="stratFamilySelect" class="bfbm-select" title="Filtrar familia de estrategias">
+          <option value="ALL">Familia: Todas (AUTO + SEMI + MANUAL)</option>
+          <option value="AUTO">Familia AUTO (100% Automáticas)</option>
+          <option value="SEMI">Familia SEMI (Con casilla My S.)</option>
+          <option value="MANUAL">Operaciones Manuales</option>
+        </select>
+        <button type="button" class="btn small secondary" id="btnStartAllStrats">▶ Iniciar</button>
+        <button type="button" class="btn small secondary" id="btnPauseAllStrats">⏸ Pausar</button>
+        <button type="button" class="btn small secondary" id="btnRestoreExamples" title="Re-agregar estrategias de ejemplo eliminadas">↺ Ejemplos</button>
+        <button type="button" class="btn small secondary" id="btnExportStratsJson" title="Exportar estrategias a JSON">⬇ JSON</button>
+        <button type="button" class="btn small secondary" id="btnImportStratsJson" title="Importar estrategias desde JSON">⬆ JSON</button>
+        <input type="file" id="importStratsFile" accept=".json,application/json" hidden />
+        <span class="count-pill" id="stratsCountInfo">0 estrategias</span>
+      </div>
+
+      <div class="bfbm-table-wrap">
+        <table class="bfbm-grid" id="strategiesGridTable">
+          <thead>
+            <tr>
+              <th style="width:36px">+</th>
+              <th>Estrategia</th>
+              <th>Estado</th>
+              <th>Regla Principal</th>
+              <th>Abiertas</th>
+              <th>W / Total</th>
+              <th>Strike</th>
+              <th>Banca</th>
+              <th>P/L</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="strategiesTbody"></tbody>
+          <tfoot id="strategiesTfoot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: APUESTAS & ESTADÍSTICAS -->
+    <section id="tab-trades" class="tab-panel">
+      <div class="summary-strip" id="summaryStrip"></div>
+      <div class="section-head">
+        <h3>Posiciones Abiertas</h3>
+        <button class="btn small secondary" id="btnExportCsv">⬇ Descargar CSV (Excel ES)</button>
+      </div>
+      <div id="openTradesList" class="cards-stack"></div>
+
+      <div class="dual-tables">
+        <div class="card">
+          <h3>Resumen por Competición</h3>
+          <div class="table-wrap" id="compTableWrap"></div>
+        </div>
+        <div class="card">
+          <h3>Resumen por Estrategia</h3>
+          <div class="table-wrap" id="stratTableWrap"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Historial Reciente (Liquidadas)</h3>
+        <div class="table-wrap" id="settledTableWrap"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: REPORTES -->
+    <section id="tab-reports" class="tab-panel">
+      <div class="card">
+        <h3>Reportes de Evaluación de Reglas (Manual BFBM §14.8)</h3>
+        <div id="reportsList" class="reports-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CONEXIONES API & TELEGRAM (ACCESIBLE DESDE MENÚ HAMBURGUESA) -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-grid">
+        <form class="card form-card" id="magicForm">
+          <h3>1. Conexión MagicMarkets API v2</h3>
+          <label>Fuente de datos
+            <select name="feedMode">
+              <option value="demo">Demo Sandbox (partidos de prueba)</option>
+              <option value="magic">MagicMarkets Live Stream (cuotas reales)</option>
+            </select>
+          </label>
+          <label>API Key (`X-Api-Key`) <small id="apiKeyHint"></small>
+            <input type="password" name="magicApiKey" placeholder="Pegar nueva key (dejar vacío para mantener)" />
+          </label>
+          <label>REST URL
+            <input type="text" name="magicApiUrl" />
+          </label>
+          <label>WebSocket URL
+            <input type="text" name="magicWsUrl" />
+          </label>
+          <div class="row-2">
+            <label>Monitorizar antes (min)
+              <input type="number" name="monitorBeforeMin" min="5" max="720" />
+            </label>
+            <label>Máx. eventos suscritos
+              <input type="number" name="maxRegisteredEvents" min="5" max="200" />
+            </label>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn secondary" id="btnTestMagic">Probar API Key</button>
+            <button type="submit" class="btn primary">Guardar MagicMarkets</button>
+          </div>
+          <div class="status-msg" id="magicStatusMsg"></div>
+        </form>
+
+        <form class="card form-card" id="telegramForm">
+          <h3>2. Telegram Mini App &amp; Alertas</h3>
+          <label>Bot Token (`@BotFather`) <small id="tgTokenHint"></small>
+            <input type="password" name="telegramBotToken" placeholder="Pegar token (dejar vacío para mantener)" />
+          </label>
+          <label>Tu User ID autorizado (seguridad Cloudflare)
+            <input type="text" name="telegramAllowedUserId" placeholder="Ej. 123456789" />
+          </label>
+          <label>Chat ID para alertas
+            <input type="text" name="telegramChatId" placeholder="Ej. -1001517847555 o tu ID" />
+          </label>
+          <label>URL Pública HTTPS (opcional; vacío = auto *.trycloudflare.com) <small id="tunnelHint"></small>
+            <input type="url" name="miniAppPublicUrl" placeholder="Auto (*.trycloudflare.com) o https://tu-dominio.com" />
+          </label>
+          <label class="check-row">
+            <input type="checkbox" name="autoCloudflareTunnel" />
+            <span>Iniciar Quick Tunnel gratuito automáticamente si la URL está vacía</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" name="telegramNotifyBets" />
+            <span>Enviar alertas al disparar entradas y salidas simuladas</span>
+          </label>
+          <div class="btn-row">
+            <button type="button" class="btn secondary" id="btnSyncTgMenu">Configurar Botón Mini App</button>
+            <button type="submit" class="btn primary">Guardar Telegram</button>
+          </div>
+          <div class="status-msg" id="tgStatusMsg"></div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL CONSTRUCTOR DE ESTRATEGIAS ESTILO BF BOT MANAGER -->
+  <div id="stratModal" class="modal hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h3 id="modalTitle">Constructor de Estrategia (BFBM)</h3>
+        <button class="btn small secondary" id="btnCloseModal">✕</button>
+      </div>
+
+      <div id="templateBar" class="template-bar hidden">
+        <label>Plantilla rápida:
+          <select id="stratTemplateSelect" class="bfbm-select">
+            <option value="blank">En blanco (SEMI personalizable)</option>
+            <option value="semi_lay_fav">SEMI My S. — Lay Favorito en Vivo</option>
+            <option value="semi_back_high">SEMI My S. — Back Underdog Cuota Alta</option>
+            <option value="cg_opp_filter">BFBM CG/PRO — Filtro Cuota del Rival</option>
+            <option value="fb_3d">BFBM 3D — Lay + Freebet / Hedge</option>
+          </select>
+        </label>
+        <button type="button" class="btn small secondary" id="btnApplyTemplate">Aplicar</button>
+      </div>
+
+      <div class="builder-tabs" id="builderTabs">
+        <button type="button" class="builder-tab active" data-btab="general">1. General &amp; Safety</button>
+        <button type="button" class="builder-tab" data-btab="market">2. Market §14.1</button>
+        <button type="button" class="builder-tab" data-btab="selection">3. Selection §14.2</button>
+        <button type="button" class="builder-tab" data-btab="staking">4. Price &amp; Staking</button>
+        <button type="button" class="builder-tab" data-btab="exit">5. After Bet §14.5</button>
+      </div>
+
+      <form id="stratEditForm" class="form-card">
+        <input type="hidden" name="id" />
+
+        <!-- TAB 1: GENERAL & SAFETY -->
+        <div class="builder-pane active" data-bpane="general">
+          <div class="row-2">
+            <label>Nombre de la estrategia
+              <input type="text" name="name" required placeholder="Ej. MI SEMI LAY 1-0" />
+            </label>
+            <label>Familia / Modalidad
+              <select name="family">
+                <option value="SEMI">SEMI (Semiautomática / My S.)</option>
+                <option value="AUTO">AUTO (100% Automática)</option>
+              </select>
+            </label>
+          </div>
+          <label>Descripción / Notas
+            <input type="text" name="description" placeholder="Ej. Solo partidos que marque en My S. con B/L <= 12%" />
+          </label>
+          <div class="row-4">
+            <label>Máx / corredor
+              <input type="number" name="maxBetsPerRunner" min="1" max="20" />
+            </label>
+            <label>Máx / mercado
+              <input type="number" name="maxBetsPerMarket" min="1" max="50" />
+            </label>
+            <label>Riesgo máx/apuesta ($)
+              <input type="number" step="0.5" name="maxBetLiabilityUsdt" min="0" />
+            </label>
+            <label>Exposición máx ($)
+              <input type="number" step="1" name="maxOpenExposureUsdt" min="1" />
+            </label>
+          </div>
+          <div class="row-2">
+            <label>Determinar Favorito por (§9.1.7)
+              <select name="favoriteBy">
+                <option value="CHANCE">Chance (promedio Back/Lay)</option>
+                <option value="BACK">Menor cuota Back</option>
+                <option value="LAY">Menor cuota Lay</option>
+                <option value="POSITION">Posición (1=Local, 2=Visita, 3=Empate)</option>
+              </select>
+            </label>
+            <label class="check-row" style="align-self:end;padding-bottom:6px">
+              <input type="checkbox" name="usePreMatchFavorite" />
+              <span>Usar favorito grabado antes de In-Play</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 2: MARKET CONDITIONS -->
+        <div class="builder-pane" data-bpane="market">
+          <div class="row-4">
+            <label>Fase de entrada
+              <select name="phase">
+                <option value="PRE">PRE (antes del inicio)</option>
+                <option value="LIVE">LIVE (In-Play)</option>
+                <option value="PRE_AND_LIVE">PRE + LIVE</option>
+              </select>
+            </label>
+            <label>Pre desde (s)
+              <input type="number" name="preStartBeforeSec" min="5" max="86400" />
+            </label>
+            <label>Pre parar (s)
+              <input type="number" name="preStopBeforeSec" min="0" max="3600" />
+            </label>
+            <label>Delay estado (s)
+              <input type="number" name="statusChangeDelaySec" min="0" max="300" />
+            </label>
+          </div>
+          <div class="row-4">
+            <label>Live tras iniciar (s)
+              <input type="number" name="liveAfterStartSec" min="0" max="1800" />
+            </label>
+            <label>Tope IP real (min; 0=∞)
+              <input type="number" name="maxInPlayDurationMin" min="0" max="180" />
+            </label>
+            <label>Minuto mín
+              <input type="number" name="minuteMin" min="0" max="120" />
+            </label>
+            <label>Minuto máx
+              <input type="number" name="minuteMax" min="0" max="120" />
+            </label>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" name="useMinuteFilter" />
+            <span>Exigir reloj de minuto en vivo (desmarca para operar aunque el feed no envíe minuto)</span>
+          </label>
+
+          <div class="row-4">
+            <label>Rojas rival máx
+              <input type="number" name="maxOpponentRedCards" min="0" max="5" />
+            </label>
+            <label>Rojas propias máx
+              <input type="number" name="maxOwnRedCards" min="0" max="5" />
+            </label>
+            <label>Goles Local máx
+              <input type="number" name="maxHomeGoals" min="0" max="20" placeholder="Sin límite" />
+            </label>
+            <label>Goles Visita máx
+              <input type="number" name="maxAwayGoals" min="0" max="20" placeholder="Sin límite" />
+            </label>
+          </div>
+
+          <div class="score-matrix-box">
+            <div class="score-matrix-head">
+              <span>Marcadores permitidos entrada (§14.1.20)</span>
+              <div class="score-presets" data-score-target="entry">
+                <button type="button" class="mini-chip" data-preset="clear">Todos</button>
+                <button type="button" class="mini-chip" data-preset="lead1">1-0/0-1</button>
+                <button type="button" class="mini-chip" data-preset="lead2">2-0/0-2</button>
+                <button type="button" class="mini-chip" data-preset="homeWin">Local gana</button>
+                <button type="button" class="mini-chip" data-preset="awayWin">Visita gana</button>
+                <button type="button" class="mini-chip" data-preset="draws">Empates</button>
+                <button type="button" class="mini-chip" data-preset="homeNotWin">Local no gana</button>
+                <button type="button" class="mini-chip" data-preset="awayNotWin">Visita no gana</button>
+              </div>
+            </div>
+            <div id="entryScoreMatrix" class="score-matrix"></div>
+            <input type="text" name="allowedScores" placeholder="Vacío = cualquiera (ej. 1-0, 0-1, 2-0)" />
+          </div>
+
+          <div class="row-2">
+            <label class="check-row">
+              <input type="checkbox" name="checkPreMatchPrice" />
+              <span>Validar cuota grabada pre-partido (§14.1.8)</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" name="useOverroundFilter" />
+              <span>Validar Overround (§14.1.9)</span>
+            </label>
+          </div>
+          <div class="row-2">
+            <label class="check-row">
+              <input type="checkbox" name="useOuConfirm" />
+              <span>Confirmar gol con Under 0.5/1.5 (anti-VAR)</span>
+            </label>
+            <label>Si no existe mercado Under
+              <select name="ouUnknownPolicy">
+                <option value="ALLOW">Permitir entrar</option>
+                <option value="BLOCK">Bloquear</option>
+              </select>
+            </label>
+          </div>
+          <div class="row-4">
+            <label>Objetivo Pre-Match
+              <select name="preMatchTarget">
+                <option value="BET_RUNNER">Corredor apostado</option>
+                <option value="h">Local (1)</option>
+                <option value="a">Visitante (2)</option>
+                <option value="FAV_1">1º Favorito</option>
+              </select>
+            </label>
+            <label>Lado Pre
+              <select name="preMatchPriceSide">
+                <option value="BACK">BACK</option>
+                <option value="LAY">LAY</option>
+              </select>
+            </label>
+            <label>Pre mín
+              <input type="number" step="0.01" name="preMatchMinOdds" />
+            </label>
+            <label>Pre máx
+              <input type="number" step="0.01" name="preMatchMaxOdds" />
+            </label>
+          </div>
+          <div class="row-4">
+            <label>Back OR mín %
+              <input type="number" step="1" name="minBackOverround" />
+            </label>
+            <label>Back OR máx %
+              <input type="number" step="1" name="maxBackOverround" />
+            </label>
+            <label>Lay OR mín %
+              <input type="number" step="1" name="minLayOverround" />
+            </label>
+            <label>Lay OR máx %
+              <input type="number" step="1" name="maxLayOverround" />
+            </label>
+          </div>
+          <div class="row-2">
+            <label>Liquidez mín runner ($)
+              <input type="number" step="1" name="minLiquidityUsdt" min="0" />
+            </label>
+            <label>Liquidez total mercado 1X2 ($)
+              <input type="number" step="10" name="minMarketLiquidityUsdt" min="0" />
+            </label>
+          </div>
+          <div class="row-2">
+            <label>Solo si estrategia tiene apuesta (§14.1.17)
+              <select name="onlyIfStrategyHasBetsId" id="onlyIfStratSelect">
+                <option value="">Ninguna (sin dependencia)</option>
+              </select>
+            </label>
+            <label>Bloquear si estrategia tiene apuesta
+              <select name="blockIfStrategyHasBetsId" id="blockIfStratSelect">
+                <option value="">Ninguna (sin bloqueo)</option>
+              </select>
+            </label>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" name="useLeagueFilter" />
+            <span>Activar filtro interno de palabras clave de ligas (independiente de /ligas)</span>
+          </label>
+          <div class="row-2">
+            <label>Ligas permitidas (CSV)
+              <textarea name="allowCompKeywords" rows="2"></textarea>
+            </label>
+            <label>Competiciones excluidas (CSV)
+              <textarea name="excludeCompKeywords" rows="2"></textarea>
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 3: SELECTION CONDITIONS -->
+        <div class="builder-pane" data-bpane="selection">
+          <div class="row-3">
+            <label>Tipo de apuesta (§3.6)
+              <select name="side">
+                <option value="LAY">LAY (contra)</option>
+                <option value="BACK">BACK (a favor)</option>
+                <option value="MY_S_SIDE">Según My S. (B/L por partido)</option>
+              </select>
+            </label>
+            <label>Corredor objetivo
+              <select name="runner">
+                <option value="ANY_MY_S">Cualquiera marcado en ⭐ My S.</option>
+                <option value="h">Local (1)</option>
+                <option value="a">Visitante (2)</option>
+                <option value="d">Empate (X)</option>
+                <option value="FAV_1">1º Favorito automático</option>
+                <option value="UND_1">Underdog (mayor cuota)</option>
+              </select>
+            </label>
+            <label>Trigger en vivo
+              <select name="triggerMode">
+                <option value="NORMAL">Normal (según scores)</option>
+                <option value="LEADING_BY_1">Ganando exactamente 1-0 / 0-1</option>
+                <option value="LEADING_BY_2">Ganando por 2+ goles</option>
+                <option value="ANY_LEADING">Ganando por cualquier ventaja</option>
+                <option value="NOT_WINNING">Empatando o perdiendo</option>
+                <option value="UNDERDOG_1DOWN">Perdiendo exactamente 0-1 / 1-0</option>
+                <option value="TRAILING_ANY">Perdiendo por cualquier marcador</option>
+                <option value="DRAWING">Empatando (0-0, 1-1...)</option>
+              </select>
+            </label>
+          </div>
+          <div class="row-3">
+            <label>Cuota entrada mín
+              <input type="number" step="0.01" name="minOdds" />
+            </label>
+            <label>Cuota entrada máx
+              <input type="number" step="0.01" name="maxOdds" />
+            </label>
+            <label>Back/Lay Ratio máx (%)
+              <input type="number" step="0.1" name="maxBackLayRatioPct" />
+            </label>
+          </div>
+          <div class="row-3">
+            <label class="check-row">
+              <input type="checkbox" name="requireMySelection" />
+              <span>Exigir casilla ⭐ My S.</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" name="useBackLayRatio" />
+              <span>Activar Back/Lay Ratio</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" name="confirmCs00Dead" />
+              <span>Confirmar CS 0-0 &ge; 500</span>
+            </label>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" name="checkOpponentOdds" />
+            <span>Filtrar por cuota del equipo rival en 1X2 (§14.2.17 — estilo CG/PRO)</span>
+          </label>
+          <div class="row-3">
+            <label>Lado rival
+              <select name="opponentPriceSide">
+                <option value="LAY">LAY rival</option>
+                <option value="BACK">BACK rival</option>
+              </select>
+            </label>
+            <label>Rival cuota mín
+              <input type="number" step="0.05" name="opponentMinOdds" />
+            </label>
+            <label>Rival cuota máx
+              <input type="number" step="0.05" name="opponentMaxOdds" />
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 4: PRICE & STAKING -->
+        <div class="builder-pane" data-bpane="staking">
+          <div class="row-2">
+            <label>Empeorar precio entrada (ticks)
+              <input type="number" name="priceWorseByTicks" min="0" max="20" />
+            </label>
+            <label>Mejorar precio entrada (ticks)
+              <input type="number" name="priceImproveByTicks" min="0" max="20" />
+            </label>
+          </div>
+          <div class="row-4">
+            <label>Plan de Staking
+              <select name="stakingMode">
+                <option value="FIXED">Fijo (USDT)</option>
+                <option value="PERCENT_BANK">% de Banca</option>
+              </select>
+            </label>
+            <label>Monto fijo ($)
+              <input type="number" step="0.1" name="fixedAmountUsdt" />
+            </label>
+            <label>Banca inicial ($)
+              <input type="number" step="1" name="initialBankUsdt" />
+            </label>
+            <label>% Banca
+              <input type="number" step="0.1" name="percentOfBank" />
+            </label>
+          </div>
+          <div class="row-2">
+            <label>Cálculo en apuestas LAY (§14.4.3)
+              <select name="layStakeType">
+                <option value="LIABILITY">Por Responsabilidad (1u = Riesgo máx)</option>
+                <option value="STAKE">Por Stake / Beneficio objetivo</option>
+              </select>
+            </label>
+            <label>Cálculo en apuestas BACK (§14.4.3)
+              <select name="backStakeType">
+                <option value="STAKE">Por Stake (1u = Riesgo)</option>
+                <option value="TO_WIN">Por Beneficio objetivo (To Win)</option>
+              </select>
+            </label>
+          </div>
+          <div class="row-2">
+            <label class="check-row">
+              <input type="checkbox" name="useRatchet" />
+              <span>Ratchet staking (nunca baja ante pérdidas)</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" name="sharedFamilyBank" />
+              <span>Compartir banca con toda la familia</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 5: AFTER BET / EXIT -->
+        <div class="builder-pane" data-bpane="exit">
+          <div class="row-3">
+            <label>Modo de salida (§14.5.2)
+              <select name="exitMode">
+                <option value="NONE">Sin salida (liquidar a FT)</option>
+                <option value="HEDGE">Hedge (Green-up / Red-up)</option>
+                <option value="FREEBET_3D">Freebet 3D al favorito</option>
+              </select>
+            </label>
+            <label>Freebet hasta minuto
+              <input type="number" min="1" max="120" name="freebetMaxMinute" />
+            </label>
+            <label>Ticks salida (worseByTicks)
+              <input type="number" min="0" max="20" name="exitWorseByTicks" />
+            </label>
+          </div>
+          <div class="row-4">
+            <label class="check-row">
+              <input type="checkbox" name="exitUseMinProfit" />
+              <span>Take-Profit (%)</span>
+            </label>
+            <label>Min Profit (%)
+              <input type="number" step="1" name="exitMinProfitPct" />
+            </label>
+            <label class="check-row">
+              <input type="checkbox" name="exitUseMaxLoss" />
+              <span>Stop-Loss (%)</span>
+            </label>
+            <label>Max Loss (% riesgo)
+              <input type="number" step="1" name="exitMaxLossPct" />
+            </label>
+          </div>
+          <div class="row-2">
+            <label>Hedge si cuota baja de (&le;; 0 = off)
+              <input type="number" step="0.05" name="hedgeBelowOdds" />
+            </label>
+            <label>Hedge si cuota sube de (&ge;; 0 = off)
+              <input type="number" step="0.05" name="hedgeAboveOdds" />
+            </label>
+          </div>
+          <div class="row-3">
+            <label class="check-row">
+              <input type="checkbox" name="exitUseMinuteFilter" />
+              <span>Filtrar minuto salida</span>
+            </label>
+            <label class="check-row">
+              <input type="checkbox" name="exitUseOuConfirm" />
+              <span>Confirmar gol con Under antes de salir</span>
+            </label>
+            <label>Salida min mín
+              <input type="number" min="0" max="120" name="exitMinuteMin" />
+            </label>
+            <label>Salida min máx
+              <input type="number" min="0" max="120" name="exitMinuteMax" />
+            </label>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" name="exitUseScoreFilter" />
+            <span>Filtrar marcadores permitidos para salida</span>
+          </label>
+          <div class="score-matrix-box">
+            <div class="score-matrix-head">
+              <span>Marcadores de salida (§14.5.2)</span>
+              <div class="score-presets" data-score-target="exit">
+                <button type="button" class="mini-chip" data-preset="clear">Todos</button>
+                <button type="button" class="mini-chip" data-preset="homeNotWin">Local no gana</button>
+                <button type="button" class="mini-chip" data-preset="awayNotWin">Visita no gana</button>
+                <button type="button" class="mini-chip" data-preset="draws">Empates</button>
+              </div>
+            </div>
+            <div id="exitScoreMatrix" class="score-matrix"></div>
+            <input type="text" name="exitAllowedScores" placeholder="Vacío = cualquier marcador" />
+          </div>
+        </div>
+
+        <div class="btn-row modal-actions">
+          <button type="button" class="btn danger" id="btnRestoreStratDefaults">↺ Restaurar de fábrica</button>
+          <button type="submit" class="btn primary" id="btnSaveStrategy">Guardar Estrategia</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL CHECKLIST DE COMPETICIONES (SINCRONIZADA CON /ligas) -->
+  <div id="compModal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>📋 Checklist de Competiciones</h3>
+        <button class="btn small secondary" id="btnCloseCompModal">✕</button>
+      </div>
+      <div class="form-card">
+        <div class="btn-row" style="margin-top:0">
+          <input id="compSearchInput" type="search" placeholder="Buscar competición o país..." style="flex:1" />
+          <button type="button" class="btn small secondary" id="btnCompPresetTop">⭐ Top + Abiertas</button>
+          <button type="button" class="btn small danger" id="btnCompClear">🧹 Limpiar</button>
+        </div>
+        <label class="check-row">
+          <input type="checkbox" id="compFilterEnabled" />
+          <span>Activar filtro (mostrar y operar solo las marcadas)</span>
+        </label>
+        <div id="compChecklistWrap" class="comp-checklist"></div>
+        <div class="btn-row modal-actions">
+          <span class="count-pill" id="compSelCount">0 elegidas</span>
+          <button type="button" class="btn primary" id="btnSaveCompetitions">Guardar Selección</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL APUESTA MANUAL -->
+  <div id="betModal" class="modal hidden">
+    <div class="modal-card small-modal">
+      <div class="modal-head">
+        <h3 id="betModalTitle">Apuesta Manual Simulada</h3>
+        <button class="btn small secondary" id="btnCloseBetModal">✕</button>
+      </div>
+      <form id="manualBetForm" class="form-card">
+        <input type="hidden" name="eventId" />
+        <input type="hidden" name="runner" />
+        <input type="hidden" name="side" />
+        <div id="betModalInfo" class="bet-preview"></div>
+        <label id="betAmountLabel">Responsabilidad / Stake (USDT)
+          <input type="number" step="0.1" min="0.1" name="amountUsdt" value="1" required />
+        </label>
+        <div class="btn-row">
+          <button type="submit" class="btn primary">Confirmar Simulada</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js?v=3"></script>
+</body>
+</html>
